@@ -40,23 +40,42 @@ app.asar
 
 ## 安装
 
-发布后从插件市场 / npm 安装：
-
-```bash
-dsh plugin --profile desktop add dsh-sidebar-expand-all
-```
-
-本地目录：
-
-```bash
-dsh plugin --profile desktop add ./dsh-sidebar-expand-all
-```
+**没有发布到 npm**，用裸包名会解析失败。只有下面两种方式可用。
 
 直接从 GitHub 仓库：
 
 ```bash
 dsh plugin --profile desktop add github:mzjqwq/dsh-sidebar-expand-all
 ```
+
+从本地目录（用路径形式）：
+
+```bash
+dsh plugin --profile desktop add C:\path\to\dsh-sidebar-expand-all
+```
+
+### 两个必须避开的坑
+
+**1. `github:` 依赖要求机器上有 `git`。** pnpm 会调用 `git ls-remote` 解析该写法，机器上没有 git 时还没开始安装就直接报 `ERR_PNPM_GIT_RESOLVE_FAILED`。改走 tarball 解压后再装：
+
+```powershell
+Invoke-WebRequest "https://codeload.github.com/mzjqwq/dsh-sidebar-expand-all/tar.gz/refs/heads/main" -OutFile plugin.tgz
+tar -xzf plugin.tgz
+dsh plugin --profile desktop add C:\path\to\extracted\dsh-sidebar-expand-all-main
+```
+
+**2. 相对路径按当前工作目录解析，不是 profile 目录。** 要么在 profile 目录下执行，要么给绝对路径；否则 pnpm 会记下一个指向别处的 `file:`、`link:` 条目，插件永远不会被加载。
+
+最好把要安装的目录放在 profile 之内（`<profile>\local-plugins\<name>`）。放在 `%TEMP%` 或 `.tmp\` 里可以拿来构建，但不要拿它当插件实体的链接目标。
+
+### 怎么确认真的装上了
+
+打开 `C:\Users\<你>\.dsh\profiles\desktop\package.json` 核对两处：
+
+- `dependencies["dsh-sidebar-expand-all"]` 存在
+- `dsh.profile.bundles` 里包含 `"dsh-sidebar-expand-all"`
+
+只满足第一条 = 装上了但没挂载；两条都不满足 = 什么也没发生。
 
 ## 使用
 
@@ -89,7 +108,7 @@ DSH 宿主启动时把每个 client bundle 缓存在内存，`dsh-client-hmr` �
 
 ## 安全
 
-- 不改文件大小：两处替换等长，写完后回读条目内容与 header hash 双重校验。
+- 不改文件大小：四处替换全部等长，写完后回读条目内容与 header hash 双重校验。
 - 首次写入前把原 `client.js` 与原 asar header 备份到 `~/.dsh/dsh-sidebar-expand-all/.asar-bak/`（可用 `DSH_BAK` 覆盖）。
 - 还原时校验备份 header 与备份内容一致后再写回。
 - 当前内容与 header integrity 不一致（比如被别的工具改过）时直接中止，不猜。
@@ -115,5 +134,23 @@ node scripts/smoke-plugin.mjs                         # 冒烟：加载两半代
 `lib/asar-patch.js` 无依赖，可以脱离插件单独使用。
 
 ## 许可证
+
+## 已实测的版本
+
+| DSH 运行时 | 官方 client.js 的 sha256 | 结果 |
+| --- | --- | --- |
+| `0.2.2-rc.3` | `9695de66…cf9c7` | 四处全部应用，20051 条目 `bad=0` |
+| `0.2.2-rc.5` | `9695de66…cf9c7`（完全相同） | 四处全部应用，20056 条目 `bad=0` |
+
+`client.js` 这个条目在 `0.2.2-rc.3` 与 `0.2.2-rc.5` 之间**逐字节相同**，所以锚点无需重新推导，变的只是 asar 的外围结构。打完补丁后，两版的条目 hash 都是 `dd7909aa…fcfb78`。
+
+每次的验证项：
+
+- `--check` 四处均报 `patched`
+- 条目 `integrity.hash` 与实际内容一致（从未出现 `inconsistent`）
+- 文件大小保持 `205018`，等长约束成立
+- 其余全部条目重新校验干净（`bad=0`）
+
+## 许可
 
 MIT

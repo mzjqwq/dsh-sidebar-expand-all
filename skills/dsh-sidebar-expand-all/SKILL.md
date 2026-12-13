@@ -17,7 +17,7 @@ description: 给 DeepSeek Harness 桌面版打侧栏会话列表补丁：点一�
 - asar：桌面版默认 `<DeepSeek Harness.exe 所在目录>/resources/app.asar`；可用 `DSH_ASAR` 覆盖。
 - 条目：`dsh/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js`
 
-四处等长替换（表达式按 0.2.2-rc.3 压缩格式定位，v1.0.1 起思路不变）：
+四处等长替换（表达式按 0.2.2-rc.3 压缩格式定位，v1.0.1 起思路不变；0.2.2-rc.5 的 `client.js` 与此逐字节相同，锚点未变）：
 
 1. **toggle-all**（点击「展开其余」的整个 onClick 块，含收起分支）：
    原文是 `if (sessionsExpanded) { dropWatermarks(...); return; }` + 三元 `visible.hiddenCount<=SESSION_WATERMARK_BASE?Infinity:watermark+SESSION_WATERMARK_BASE`（新版压缩格式无空格）；
@@ -75,7 +75,7 @@ node scripts/patch-workspace-expand-all.mjs --restore  # 还原官方文件
 - **header 结构**：前 16 字节里 `readUInt32LE(4)` 参与计算数据基址（`base = 8 + 该值`），`readUInt32LE(12)` 是 header JSON 字节长度；JSON 从 offset 16 开始。
 - **宿主缓存**：0.2.1-rc.5 起，host 启动时把 asar 内每个 client bundle 的 mtime/size 与内容缓存在内存；`dsh-client-hmr` 每 500ms stat 到的仍是启动时的旧值，所以改 asar 后**热更和刷新页面都不生效**，必须重启主进程。
 - **备份版本判定用 size/offset，不要只用 hash**：补丁不改变 size/offset；只比 hash 会把同版本官方备份误判为旧版本而归档。
-- **DSH 升级会整体替换 asar**：升级后补丁消失，重新执行一次即可；若 `--check` 报「找不到官方片段」，说明新版源码结构变了，需要按新版重新定位两处表达式。
+- **DSH 升级会整体替换 asar**：升级后补丁消失，重新执行一次即可；若 `--check` 报「找不到官方片段」，说明新版源码结构变了，需要按新版重新定位这四处表达式。
 - Electron fuse `EnableEmbeddedAsarIntegrityValidation` 在发行版里是 disabled，但更新 hash 仍要照做，保证自检与将来 fuse 打开时不炸。
 
 ## 验证

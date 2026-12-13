@@ -36,23 +36,44 @@ All replacements are padded with spaces so the file size does not change, and th
 
 ## Install
 
-From the plugin market / npm (after publishing):
+Not published to npm — the bare package name does **not** resolve. Use one of the two working forms.
 
-```bash
-dsh plugin --profile desktop add dsh-sidebar-expand-all
-```
-
-From a local checkout:
-
-```bash
-dsh plugin --profile desktop add ./dsh-sidebar-expand-all
-```
-
-Or add the repository directly:
+Straight from the repository:
 
 ```bash
 dsh plugin --profile desktop add github:mzjqwq/dsh-sidebar-expand-all
 ```
+
+From a local checkout (path form):
+
+```bash
+dsh plugin --profile desktop add C:\path\to\dsh-sidebar-expand-all
+```
+
+### Two things that bite
+
+**1. `github:` needs `git` on PATH.** pnpm shells out to `git ls-remote` to resolve that specifier, so on a machine without git the command dies with `ERR_PNPM_GIT_RESOLVE_FAILED` before installing anything. Download the tarball and install from the extracted directory instead:
+
+```powershell
+Invoke-WebRequest "https://codeload.github.com/mzjqwq/dsh-sidebar-expand-all/tar.gz/refs/heads/main" -OutFile plugin.tgz
+tar -xzf plugin.tgz
+dsh plugin --profile desktop add C:\path\to\extracted\dsh-sidebar-expand-all-main
+```
+
+**2. Relative paths resolve against your current directory, not the profile.** Run the command from the profile directory, or pass an absolute path — otherwise pnpm records a `file:`/`link:` entry pointing somewhere else entirely, and the plugin never loads.
+
+Place the directory you install from inside the profile (`<profile>\local-plugins\<name>`) so it stays put; a copy under `%TEMP%` or `.tmp\` is fine to build but not to link as the live plugin.
+
+### Verifying it actually loaded
+
+```powershell
+C:\Users\<you>\.dsh\profiles\desktop  # open package.json and check
+```
+
+- `dependencies["dsh-sidebar-expand-all"]` is present
+- `dsh.profile.bundles` contains `"dsh-sidebar-expand-all"`
+
+If only the first is true, the plugin is installed but not mounted. If neither is, nothing happened.
 
 ## Use
 
@@ -109,6 +130,22 @@ node scripts/smoke-plugin.mjs                         # loads both halves, asser
 ```
 
 `lib/asar-patch.js` is dependency-free and can be used outside the plugin.
+
+## Verified against
+
+| DSH runtime | client.js sha256 (official) | Result |
+| --- | --- | --- |
+| `0.2.2-rc.3` | `9695de66…cf9c7` | four patches applied, 20051 entries `bad=0` |
+| `0.2.2-rc.5` | `9695de66…cf9c7` (identical) | four patches applied, 20056 entries `bad=0` |
+
+The `client.js` entry itself was byte-identical between `0.2.2-rc.3` and `0.2.2-rc.5`, so the anchor set needed no re-derivation; only the surrounding archive changed. After patching, the entry hash is `dd7909aa…fcfb78` on both.
+
+Checks run each time:
+
+- `--check` reports `patched` for all four
+- entry `integrity.hash` matches the actual content hash (never `inconsistent`)
+- file size stays `205018` — the equal-length constraint held
+- every other entry re-hashes clean (`bad=0`)
 
 ## License
 
