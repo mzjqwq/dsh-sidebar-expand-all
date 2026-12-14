@@ -137,14 +137,19 @@ node scripts/smoke-plugin.mjs                         # loads both halves, asser
 | --- | --- | --- |
 | `0.2.2-rc.3` | `9695de66…cf9c7` | four patches applied, 20051 entries `bad=0` |
 | `0.2.2-rc.5` | `9695de66…cf9c7` (identical) | four patches applied, 20056 entries `bad=0` |
+| `0.3.0-rc.1` | `b8a77e44…66227` (269615 B) | four patches applied, 21414 entries `bad=0`; anchor block re-derived (onClick ends at `},children:`) |
 
 The `client.js` entry itself was byte-identical between `0.2.2-rc.3` and `0.2.2-rc.5`, so the anchor set needed no re-derivation; only the surrounding archive changed. After patching, the entry hash is `dd7909aa…fcfb78` on both.
+
+`0.3.0-rc.1` grew the entry to 269615 B and re-flowed it onto fewer lines, so the four anchors were located again (same expressions, new block boundary). Patched hash there is `d4578735…facf9`.
+
+> **Major-version upgrades need one more step.** From 0.3.0 the host enforces `engines.dsh`; a plugin that fails it is *not loaded at all* (`is incompatible with dsh …`, profile startup denies it). Re-deriving patches alone is not enough — widen the upper bound (this repo now declares `>=0.2.1-rc.2 <0.4.0-0`) and bump the version, or the plugin stays blocked even though the archive is patched. Check with `dsh plugin --profile desktop list` and grep for `incompatible`.
 
 Checks run each time:
 
 - `--check` reports `patched` for all four
 - entry `integrity.hash` matches the actual content hash (never `inconsistent`)
-- file size stays `205018` — the equal-length constraint held
+- the entry size is unchanged by patching (205018 B on 0.2.2, 269615 B on 0.3.0) — the equal-length constraint held
 - every other entry re-hashes clean (`bad=0`)
 
 ## License
