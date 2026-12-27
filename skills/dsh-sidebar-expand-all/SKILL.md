@@ -17,7 +17,7 @@ description: 给 DeepSeek Harness 桌面版打侧栏会话列表补丁：点一�
 - asar：桌面版默认 `<DeepSeek Harness.exe 所在目录>/resources/app.asar`；可用 `DSH_ASAR` 覆盖。
 - 条目：`dsh/node_modules/@deepseek-ai/dsh-client-ui-workspace/lib/client.js`
 
-四处等长替换（表达式按 0.3.0-rc.1 单行压缩格式定位；0.2.2-rc.3 与 0.2.2-rc.5 的 `client.js` 也是同一套锚点，只是 0.3.0 换行更少、`onClick` 块尾由换行改为 `},children:`）：
+四处等长替换（表达式按 0.3.0-rc.1 单行压缩格式定位；0.2.2-rc.3 与 0.2.2-rc.5 的 `client.js` 也是同一套锚点，只是 0.3.0 换行更少、`onClick` 块尾由换行改为 `},children:`；0.4.0-rc.1 条目增至 302007 B，但四处水印逻辑区段与 0.3.0 逐字符相同，锚点原样可用）：
 
 1. **toggle-all**（点击「展开其余」的整个 onClick 块，含收起分支）：
    原文是 `if (sessionsExpanded) { dropWatermarks(...); return; }` + 三元 `visible.hiddenCount<=SESSION_WATERMARK_BASE?Infinity:watermark+SESSION_WATERMARK_BASE`（新版压缩格式无空格）；
@@ -77,7 +77,7 @@ node scripts/patch-workspace-expand-all.mjs --restore  # 还原官方文件
 - **备份版本判定用 size/offset，不要只用 hash**：补丁不改变 size/offset；只比 hash 会把同版本官方备份误判为旧版本而归档。
 - **DSH 升级会整体替换 asar**：升级后补丁消失，重新执行一次即可；若 `--check` 报「找不到官方片段」，说明新版源码结构变了，需要按新版重新定位这四处表达式。
 - Electron fuse `EnableEmbeddedAsarIntegrityValidation` 在发行版里是 disabled，但更新 hash 仍要照做，保证自检与将来 fuse 打开时不炸。
-- **版本门禁会让插件整个不被加载（DSH 0.3.0 起）**：宿主会校验 `package.json` 的 `engines.dsh`，不满足就直接拒绝加载，CLI 输出 `is incompatible with dsh <版本>`、`profile startup denies it until you grant an exemption`。**此时补丁即使打对了，插件页面与 CLI 都进不去**。所以 DSH 跨大版本升级后，除了重打 asar，还要把 `engines.dsh` 的上界放开（例如 `<0.3.0-0` → `<0.4.0-0`）并升一个版本号，否则白打。判断方法：`dsh plugin --profile desktop list` 里 grep 一下有没有 `incompatible`。
+- **版本门禁会让插件整个不被加载（DSH 0.3.0 起）**：宿主会校验 `package.json` 的 `engines.dsh`，不满足就直接拒绝加载，CLI 输出 `is incompatible with dsh <版本>`、`profile startup denies it until you grant an exemption`。**此时补丁即使打对了，插件页面与 CLI 都进不去**。所以 DSH 跨大版本升级后，除了重打 asar，还要把 `engines.dsh` 的上界放开（例如 `<0.4.0-0` → `<0.5.0-0`；0.4.0 已实测）并升一个版本号，否则白打。判断方法：`dsh plugin --profile desktop list` 里 grep 一下有没有 `incompatible`。
 
 ## 验证
 
